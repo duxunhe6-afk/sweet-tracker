@@ -1,0 +1,9 @@
+{
+  "name": "每月甜食记录器",
+  "short_name": "甜食记录",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7eee9",
+  "theme_color": "#f7eee9",
+  "lang": "zh-CN"
+}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#f7eee9">\n<link rel="manifest" href="./manifest.webmanifest">
+<title>本月甜食记录</title>
+<style>
+:root{--bg:#f7eee9;--card:#fffaf7;--ink:#493b36;--muted:#927f76;--accent:#b87968;--line:#eadbd3;--soft:#f2e2da}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:22px 16px 40px}
+.wrap{max-width:520px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 18px}
+h1{font-size:25px;margin:0 0 5px}.sub{font-size:13px;color:var(--muted)}
+.month{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 5px 18px #7254470a}
+.progressrow{display:flex;align-items:end;justify-content:space-between}.big{font-size:35px;font-weight:700;letter-spacing:-1px}.big small{font-size:15px;color:var(--muted);font-weight:500}
+.bar{height:9px;background:#eee2dc;border-radius:20px;overflow:hidden;margin:13px 0 7px}.fill{height:100%;width:0;background:var(--accent);border-radius:20px;transition:width .2s}
+.note{font-size:12px;color:var(--muted);line-height:1.6}
+h2{font-size:16px;margin:0 0 13px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:12px;color:var(--muted);display:block;margin:0 0 5px}
+input,select{width:100%;border:1px solid var(--line);border-radius:11px;background:#fff;padding:11px 10px;font-size:15px;color:var(--ink);min-width:0}
+.full{grid-column:1/-1}button{border:0;border-radius:12px;padding:12px 14px;background:var(--accent);color:white;font-size:15px;font-weight:600}
+button.secondary{background:var(--soft);color:var(--ink)}button.delete{background:transparent;color:#a66c5e;padding:5px 8px;font-size:13px}
+.entry{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.dot{width:36px;height:36px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:18px;flex-shrink:0}
+.details{flex:1;min-width:0}.name{font-size:14px;font-weight:600;overflow-wrap:anywhere}.meta{font-size:12px;color:var(--muted);margin-top:4px}
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:18px 0}
+.history{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;font-size:13px}
+.smallbtn{font-size:12px;padding:8px 10px}
+.footer{text-align:center;color:var(--muted);font-size:11px;line-height:1.7;margin-top:18px}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><div><h1>🍰 甜食记录</h1><div class="sub">温和控糖 · 记录比责备更重要</div></div><div class="month" id="monthLabel"></div></div>
+<section class="card">
+ <div class="progressrow"><div><div class="sub">本月已记录 / 目标额度</div><div class="big"><span id="count">0</span><small> / 5 次</small></div></div><div class="sub" id="remaining">还剩 5 次</div></div>
+ <div class="bar"><div class="fill" id="fill"></div></div>
+ <div class="note" id="status">本月还没有记录。每次含糖甜品或甜饮记 1 次。</div>
+</section>
+<section class="card">
+ <h2>＋ 添加一次记录</h2>
+ <form id="form">
+  <div><label for="date">日期</label><input id="date" type="date" required></div>
+  <div><label for="kind">类别</label><select id="kind"><option>甜饮</option><option>蛋糕 / 甜品</option><option>糖果 / 巧克力</option><option>其他含糖食品</option></select></div>
+  <div class="full"><label for="food">吃了 / 喝了什么</label><input id="food" maxlength="40" placeholder="例如：奶茶、可乐、蛋糕" required></div>
+  <div><label for="amount">大概份量（选填）</label><input id="amount" maxlength="20" placeholder="例如：中杯 / 一小块"></div>
+  <div><label for="sugar">备注（选填）</label><input id="sugar" maxlength="40" placeholder="例如：半糖、正常糖"></div>
+  <button class="full" type="submit">保存记录</button>
+ </form>
+ <p class="note">同一天吃了不同甜食，也可以分别记录；如果只是同一份食物分几口吃，不需要重复计次。</p>
+</section>
+<section class="card">
+ <h2>📖 本月明细</h2><div id="entries"></div>
+</section>
+<section class="card">
+ <h2>🗓️ 月度回顾</h2><div id="history"></div>
+</section>
+<div class="footer">完整水果（如葡萄、荔枝、芒果）不计入这 5 次；果汁、含糖饮料、甜品计入。<br>5 次是个人记录目标，不是医学规定；偶尔超过也不用补偿性节食。</div>
+</main>
+<script>
+const KEY='sweet-log-v1', TARGET=5;
+let data=JSON.parse(localStorage.getItem(KEY)||'[]');
+const $=id=>document.getElementById(id);
+const today=()=>{let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+$('date').value=today();
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function currentMonth(){return today().slice(0,7)}
+function monthName(m){let [y,mo]=m.split('-');return `${y}年${Number(mo)}月`}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ const m=currentMonth(), list=data.filter(x=>x.date.startsWith(m)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id), n=list.length;
+ $('monthLabel').textContent=monthName(m);$('count').textContent=n;$('remaining').textContent=n<TARGET?`还剩 ${TARGET-n} 次`:n===TARGET?'已达到本月目标':`超过目标 ${n-TARGET} 次`;
+ $('fill').style.width=Math.min(n/TARGET*100,100)+'%';
+ $('status').textContent=n===0?'本月还没有记录。每次含糖甜品或甜饮记 1 次。':n<TARGET?`已经记录 ${n} 次，继续按自己的节奏来。`:n===TARGET?'本月目标已达到。之后想吃也不必有负担，继续如实记录即可。':'本月记录超过 5 次了，不用惩罚自己；看看整体习惯就好。';
+ $('entries').innerHTML=list.length?list.map(x=>`<div class="entry"><div class="dot">${x.kind==='甜饮'?'🥤':x.kind==='蛋糕 / 甜品'?'🍰':x.kind==='糖果 / 巧克力'?'🍫':'🍪'}</div><div class="details"><div class="name">${esc(x.food)}</div><div class="meta">${esc(x.date)} · ${esc(x.kind)}${x.amount?' · '+esc(x.amount):''}${x.sugar?' · '+esc(x.sugar):''}</div></div><button class="delete" onclick="removeEntry(${x.id})">删除</button></div>`).join(''):'<div class="empty">这个月还没有记录～</div>';
+ const months=[...new Set(data.map(x=>x.date.slice(0,7)))].sort().reverse();
+ $('history').innerHTML=months.length?months.map(mm=>{let c=data.filter(x=>x.date.startsWith(mm)).length;return `<div class="history"><span>${monthName(mm)}</span><strong>${c} 次 ${c<=TARGET?'✓':'· 超出目标'}</strong></div>`}).join(''):'<div class="empty">积累记录后，这里会显示每个月的次数。</div>';
+}
+function removeEntry(id){if(confirm('确定删除这条记录吗？')){data=data.filter(x=>x.id!==id);save()}}
+$('form').addEventListener('submit',e=>{e.preventDefault();const food=$('food').value.trim();if(!food)return;data.push({id:Date.now(),date:$('date').value,kind:$('kind').value,food,amount:$('amount').value.trim(),sugar:$('sugar').value.trim()});$('food').value='';$('amount').value='';$('sugar').value='';save()});
+render();
+</script><script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {})); }</script>\n</body></html>
